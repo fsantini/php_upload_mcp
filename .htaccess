@@ -1,0 +1,62 @@
+# .htaccess for the AI upload folder (the folder containing mcp.php and admin.php).
+# Requires Apache 2.4. It also applies to every project subfolder.
+
+# --- No directory listings, no CGI --------------------------------------------
+# If your host forbids "Options" in .htaccess (HTTP 500 error), delete this line.
+Options -Indexes -ExecCGI
+
+# --- Pass the Authorization header to PHP ---------------------------------------
+# With PHP-FPM/CGI, Apache drops "Authorization: Bearer ..." unless told to keep it.
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# --- PHP: only mcp.php and admin.php may run ------------------------------------
+# Block every PHP-like file anywhere in this folder tree...
+<FilesMatch "(?i)\.(php\d?|phtml|pht|phar|phps|inc|cgi|pl|py|sh)$">
+    Require all denied
+</FilesMatch>
+# ...except the two scripts in this folder.
+<FilesMatch "^(mcp|admin)\.php$">
+    Require all granted
+</FilesMatch>
+
+# --- Hidden and documentation files --------------------------------------------
+# Blocks .htaccess, .htpasswd, .user.ini, .git, etc.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)^readme\.md$">
+    Require all denied
+</FilesMatch>
+
+# --- Uploaded assets are always served as static files -------------------------
+# Some hosts run .html through PHP; undo that for the allowed asset types.
+<IfModule mod_mime.c>
+    RemoveHandler .html .htm .js .css .svg .jpg .png .webp .gif .ico
+    RemoveType .html .htm .js .css .svg .jpg .png .webp .gif .ico
+    AddType text/html .html
+    AddType text/javascript .js
+    AddType text/css .css
+    AddType image/jpeg .jpg
+    AddType image/png .png
+    AddType image/svg+xml .svg
+    AddType image/webp .webp
+    AddType image/gif .gif
+    AddType image/x-icon .ico
+</IfModule>
+<FilesMatch "\.(html|js|css|svg|jpg|png|webp|gif|ico)$">
+    SetHandler None
+</FilesMatch>
+
+# --- Security headers -----------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Uploaded HTML pages and SVG images (when opened directly) run in a sandbox with their own isolated origin, so they cannot
+    # access admin.php or your session. Scripts, forms and popups still work, but cookies,
+    # localStorage and same-origin fetch() do not. Remove this block if your pages need them.
+    <FilesMatch "\.(html|svg)$">
+        Header always set Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"
+    </FilesMatch>
+</IfModule>
